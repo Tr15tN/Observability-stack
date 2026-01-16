@@ -1,0 +1,28 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: sherlock-logs
+    folder: Sherlock Logs
+    interval: 1m
+    rules:
+      - uid: sherlock-cpu-high
+        title: High CPU Usage
+        condition: A
+        data:
+          - refId: A
+            datasourceUid: PROMETHEUS_DS
+            relativeTimeRange:
+              from: 300
+              to: 0
+            model:
+              expr: "100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\\\"idle\\\"}[5m])))"
+              interval: ""
+              refId: A
+        noDataState: NoData
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "High CPU usage on {{ '{{ $labels.instance }}' }}"
+        labels:
+          severity: warning

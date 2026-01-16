@@ -9,6 +9,16 @@ Sherlock Logs is a focused observability stack for GCP VMs and Docker workloads.
 - Filebeat for log shipping
 - Alertmanager with external webhook notifications
 
+## What each tool does (and how to use it)
+
+- **Prometheus**: scrapes `/metrics` endpoints, stores time‑series data. Use it to validate metric collection and run PromQL queries.
+- **Grafana**: dashboards + alerts on top of Prometheus. Use it for VM, container, and app performance views.
+- **Node Exporter**: host metrics (CPU, RAM, disk, network) for each VM.
+- **cAdvisor**: container metrics (CPU, memory, restarts) for Docker workloads.
+- **Elasticsearch**: log storage and search index.
+- **Logstash**: parses and routes logs into Elasticsearch (and sends alerts for error patterns).
+- **Kibana**: log exploration, filtering, and dashboarding on top of Elasticsearch.
+
 ## Quick start (WSL / Linux / Mac)
 
 ```bash
@@ -59,6 +69,27 @@ Tip: ELK is heavy on `e2-micro`. Use `e2-small` (or larger) for the monitoring V
 - Kibana: `http://<MONITORING_VM_IP>:5601`
 - Elasticsearch: `http://<MONITORING_VM_IP>:9200`
 
+## Current Deployment (Live URLs)
+
+App VM (`35.228.120.205`)
+- Load balancer: `http://35.228.120.205:8080`
+- App health: `http://35.228.120.205:3000/health`
+- Web server 1: `http://35.228.120.205:8081/health`
+- Web server 2: `http://35.228.120.205:8082/health`
+
+Monitoring VM (`35.228.210.6`)
+- Grafana: `http://35.228.210.6:3000` (admin / admin)
+- Prometheus: `http://35.228.210.6:9090`
+- Alertmanager: `http://35.228.210.6:9093`
+- Kibana: `http://35.228.210.6:5601`
+- Elasticsearch: `http://35.228.210.6:9200`
+
+## Admin Logins
+
+- Grafana: `admin` / `admin` (change via `grafana_admin_password` in `ansible/playbooks/observability.yml`)
+- Kibana: no login (security disabled)
+- Prometheus / Alertmanager / Elasticsearch: no login (internal access only)
+
 ## Dashboards & Alerts
 
 - Grafana dashboards: VM Performance, Docker Containers, App Performance
@@ -81,6 +112,8 @@ TARGET_URL=http://<APP_VM_IP>:8080 ./tests/performance-test.sh
 - Install: `docs/INSTALLATION_GUIDE.md`
 - Decisions: `docs/what-and-why/ARCHITECTURE_DECISIONS.md`
 - Progress: `docs/what-and-why/PROJECT_PROGRESS.md`
+- Requirements guide: `docs/OBSERVABILITY_GUIDE.md`
+- Plain‑English guide: `docs/WHAT_IS_ALL_THIS.md`
 
 ## Cleanup
 
@@ -116,6 +149,10 @@ sudo ufw status verbose
 Q: Kibana check fails while everything else is up
 A: Kibana may be in interactive setup. Use `/` instead of `/api/status` in basic checks,
 or finish the setup UI in the browser.
+
+Q: Log-based alerts aren’t firing from Logstash
+A: Make sure `logstash_alert_webhook_url` is set and reachable. Logstash sends alerts
+when it sees app logs with `error` or level >= 50.
 
 Q: Monitoring VM CPU is very high
 A: ELK is heavy. Use `e2-small` or higher for the monitoring VM, or reduce services.

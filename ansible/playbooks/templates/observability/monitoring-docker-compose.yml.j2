@@ -11,6 +11,7 @@ services:
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
     ports:
       - "9090:9090"
 
@@ -43,8 +44,6 @@ services:
       - GF_AUTH_DISABLE_LOGIN_FORM=false
       - GF_ANALYTICS_REPORTING_ENABLED=false
       - GF_ANALYTICS_CHECK_FOR_UPDATES=false
-      - GF_UNIFIED_ALERTING_ENABLED=false
-      - GF_ALERTING_ENABLED=false
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning
       - ./grafana/dashboards:/etc/grafana/provisioning/dashboards
@@ -90,6 +89,7 @@ services:
       - ./logstash/logstash.conf:/usr/share/logstash/pipeline/logstash.conf:ro
     environment:
       - LS_JAVA_OPTS=-Xms128m -Xmx128m
+      - LOGSTASH_ALERT_WEBHOOK={{ logstash_alert_webhook_url }}
     ports:
       - "5044:5044"
     depends_on:

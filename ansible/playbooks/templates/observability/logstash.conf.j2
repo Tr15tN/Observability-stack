@@ -5,6 +5,14 @@ input {
 }
 
 filter {
+  if [message] =~ "^{.*}$" {
+    json {
+      source => "message"
+      target => "json"
+      add_tag => ["json_parsed"]
+    }
+  }
+
   if [log_type] == "docker" and [docker] {
     mutate {
       add_field => { "container_name" => "%{[docker][container_name]}" }
@@ -16,5 +24,15 @@ output {
   elasticsearch {
     hosts => ["http://elasticsearch:9200"]
     index => "logstash-%{+YYYY.MM.dd}"
+  }
+
+  if [log_type] == "app" and ([json][level] >= 50 or [message] =~ /error|exception/i) {
+    http {
+      url => "${LOGSTASH_ALERT_WEBHOOK}"
+      http_method => "post"
+      format => "json"
+      content_type => "application/json"
+      message => "{\"alert\":\"app_log_error\",\"host\":\"%{[host][name]}\",\"message\":\"%{message}\"}"
+    }
   }
 }

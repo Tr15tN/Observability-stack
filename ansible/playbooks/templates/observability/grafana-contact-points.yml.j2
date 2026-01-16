@@ -1,0 +1,10 @@
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: sherlock-default
+    receivers:
+      - uid: sherlock-webhook
+        type: webhook
+        settings:
+          url: "{{ alertmanager_webhook_url }}"

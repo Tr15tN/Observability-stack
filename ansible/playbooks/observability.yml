@@ -73,6 +73,7 @@
     grafana_admin_password: "admin"
     cadvisor_port: 8089
     alertmanager_webhook_url: "https://hooks.slack.com/services/CHANGE_ME"
+    logstash_alert_webhook_url: "https://hooks.slack.com/services/CHANGE_ME"
   tasks:
     - name: Create monitoring directories
       file:
@@ -88,6 +89,7 @@
         - "{{ monitoring_dir }}/grafana"
         - "{{ monitoring_dir }}/grafana/provisioning/datasources"
         - "{{ monitoring_dir }}/grafana/provisioning/dashboards"
+        - "{{ monitoring_dir }}/grafana/provisioning/alerting"
         - "{{ monitoring_dir }}/grafana/dashboards"
         - "{{ monitoring_dir }}/logstash"
         - "{{ monitoring_dir }}/kibana"
@@ -136,6 +138,30 @@
       template:
         src: observability/grafana-dashboards.yml.j2
         dest: "{{ monitoring_dir }}/grafana/provisioning/dashboards/dashboards.yml"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0644'
+
+    - name: Render Grafana alerting provisioning
+      template:
+        src: observability/grafana-alerting.yml.j2
+        dest: "{{ monitoring_dir }}/grafana/provisioning/alerting/alerting.yml"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0644'
+
+    - name: Render Grafana contact points
+      template:
+        src: observability/grafana-contact-points.yml.j2
+        dest: "{{ monitoring_dir }}/grafana/provisioning/alerting/contact-points.yml"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0644'
+
+    - name: Render Grafana alert rules
+      template:
+        src: observability/grafana-alert-rules.yml.j2
+        dest: "{{ monitoring_dir }}/grafana/provisioning/alerting/alert-rules.yml"
         owner: "{{ ansible_user }}"
         group: "{{ ansible_user }}"
         mode: '0644'
