@@ -1,0 +1,43 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['prometheus:9090']
+
+  - job_name: 'node'
+    static_configs:
+      - targets:
+{% for host in groups['all'] %}
+        - "{{ hostvars[host].internal_ip | default(hostvars[host].ansible_host) }}:9100"
+{% endfor %}
+
+  - job_name: 'cadvisor'
+    static_configs:
+      - targets:
+{% for host in groups['all'] %}
+        - "{{ hostvars[host].internal_ip | default(hostvars[host].ansible_host) }}:{{ cadvisor_port }}"
+{% endfor %}
+
+{% set app_hosts = (groups.get('app_servers', []) + groups.get('app-server', []) + groups.get('all-in-one', [])) | unique %}
+  - job_name: 'app'
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+{% for host in app_hosts %}
+        - "{{ hostvars[host].internal_ip | default(hostvars[host].ansible_host) }}:3000"
+{% endfor %}
+
+  - job_name: 'elasticsearch'
+    static_configs:
+      - targets: ['elasticsearch-exporter:9114']

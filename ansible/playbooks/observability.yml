@@ -1,0 +1,197 @@
+---
+# Observability Playbook
+# Installs exporters, Filebeat, and deploys monitoring/logging stack
+
+- name: Install observability agents
+  hosts: all
+  become: yes
+  vars:
+    observability_dir: /opt/observability
+    cadvisor_port: 8089
+    logstash_port: 5044
+    logstash_host: "{{ hostvars[groups['monitoring'][0]].internal_ip | default(hostvars[groups['monitoring'][0]].ansible_host) }}"
+  tasks:
+    - name: Create observability directory
+      file:
+        path: "{{ observability_dir }}"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0755'
+
+    - name: Deploy node-exporter and cAdvisor
+      template:
+        src: observability/agents-docker-compose.yml.j2
+        dest: "{{ observability_dir }}/docker-compose.yml"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0644'
+
+    - name: Start observability agents
+      shell: |
+        cd {{ observability_dir }}
+        docker compose up -d
+      become_user: "{{ ansible_user }}"
+
+    - name: Add Elastic APT repository key
+      apt_key:
+        url: https://artifacts.elastic.co/GPG-KEY-elasticsearch
+        state: present
+
+    - name: Add Elastic APT repository
+      apt_repository:
+        repo: "deb https://artifacts.elastic.co/packages/8.x/apt stable main"
+        state: present
+        update_cache: yes
+
+    - name: Install Filebeat
+      apt:
+        name: filebeat
+        state: present
+        update_cache: yes
+
+    - name: Configure Filebeat
+      template:
+        src: observability/filebeat.yml.j2
+        dest: /etc/filebeat/filebeat.yml
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Enable and restart Filebeat
+      systemd:
+        name: filebeat
+        enabled: yes
+        state: restarted
+
+- name: Deploy monitoring and logging stack
+  hosts: monitoring
+  become: yes
+  vars:
+    monitoring_dir: /opt/monitoring
+    grafana_admin_password: "admin"
+    cadvisor_port: 8089
+    alertmanager_webhook_url: "https://hooks.slack.com/services/CHANGE_ME"
+  tasks:
+    - name: Create monitoring directories
+      file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0755'
+      loop:
+        - "{{ monitoring_dir }}"
+        - "{{ monitoring_dir }}/prometheus"
+        - "{{ monitoring_dir }}/alertmanager"
+        - "{{ monitoring_dir }}/grafana"
+        - "{{ monitoring_dir }}/grafana/provisioning/datasources"
+        - "{{ monitoring_dir }}/grafana/provisioning/dashboards"
+        - "{{ monitoring_dir }}/grafana/dashboards"
+        - "{{ monitoring_dir }}/logstash"
+        - "{{ monitoring_dir }}/kibana"
+
+    - name: Render Prometheus configuration
+      template:
+        src: observability/prometheus.yml.j2
+        dest: "{{ monitoring_dir }}/prometheus/prometheus.yml"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0644'
+
+    - name: Render Prometheus alert rules
+      template:
+        src: observability/alerts.yml.j2
+        dest: "{{ monitoring_dir }}/prometheus/alerts.yml"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0644'
+
+    - name: Render Alertmanager configuration
+      template:
+        src: observability/alertmanager.yml.j2
+        dest: "{{ monitoring_dir }}/alertmanager/alertmanager.yml"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0644'
+
+    - name: Render Logstash pipeline
+      template:
+        src: observability/logstash.conf.j2
+        dest: "{{ monitoring_dir }}/logstash/logstash.conf"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0644'
+
+    - name: Render Grafana datasource provisioning
+      template:
+        src: observability/grafana-datasource.yml.j2
+        dest: "{{ monitoring_dir }}/grafana/provisioning/datasources/datasource.yml"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0644'
+
+    - name: Render Grafana dashboards provisioning
+      template:
+        src: observability/grafana-dashboards.yml.j2
+        dest: "{{ monitoring_dir }}/grafana/provisioning/dashboards/dashboards.yml"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0644'
+
+    - name: Render Grafana dashboards
+      template:
+        src: "{{ item.src }}"
+        dest: "{{ monitoring_dir }}/grafana/dashboards/{{ item.dest }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0644'
+      loop:
+        - { src: "observability/grafana-vm-dashboard.json.j2", dest: "vm-performance.json" }
+        - { src: "observability/grafana-docker-dashboard.json.j2", dest: "docker-containers.json" }
+        - { src: "observability/grafana-app-dashboard.json.j2", dest: "application-performance.json" }
+
+    - name: Render Kibana saved objects
+      template:
+        src: observability/kibana-saved-objects.ndjson.j2
+        dest: "{{ monitoring_dir }}/kibana/saved_objects.ndjson"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0644'
+
+    - name: Render monitoring docker-compose
+      template:
+        src: observability/monitoring-docker-compose.yml.j2
+        dest: "{{ monitoring_dir }}/docker-compose.yml"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0644'
+
+    - name: Ensure vm.max_map_count for Elasticsearch
+      sysctl:
+        name: vm.max_map_count
+        value: '262144'
+        state: present
+        reload: yes
+
+    - name: Start monitoring stack
+      shell: |
+        cd {{ monitoring_dir }}
+        docker compose up -d
+      become_user: "{{ ansible_user }}"
+
+    - name: Wait for Kibana
+      uri:
+        url: http://localhost:5601/api/status
+        status_code: 200
+      register: kibana_status
+      retries: 30
+      delay: 10
+      until: kibana_status.status == 200
+
+    - name: Import Kibana dashboards
+      shell: |
+        curl -s -X POST "http://localhost:5601/api/saved_objects/_import?overwrite=true" \
+          -H "kbn-xsrf: true" \
+          --form file=@{{ monitoring_dir }}/kibana/saved_objects.ndjson
+      changed_when: false

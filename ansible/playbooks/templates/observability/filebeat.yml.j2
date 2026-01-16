@@ -1,0 +1,40 @@
+filebeat.inputs:
+  - type: filestream
+    id: system-logs
+    enabled: true
+    paths:
+      - /var/log/syslog
+      - /var/log/dmesg
+    fields:
+      log_type: system
+    fields_under_root: true
+
+  - type: filestream
+    id: app-logs
+    enabled: true
+    paths:
+      - /var/log/sherlock-logs/*.log
+    fields:
+      log_type: app
+    fields_under_root: true
+
+  - type: filestream
+    id: docker-logs
+    enabled: true
+    paths:
+      - /var/lib/docker/containers/*/*.log
+    fields:
+      log_type: docker
+    fields_under_root: true
+    processors:
+      - decode_json_fields:
+          fields: ["message"]
+          target: "docker"
+          overwrite_keys: true
+
+processors:
+  - add_host_metadata: {}
+  - add_cloud_metadata: {}
+
+output.logstash:
+  hosts: ["{{ logstash_host }}:{{ logstash_port }}"]
