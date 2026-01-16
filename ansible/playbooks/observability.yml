@@ -2,6 +2,8 @@
 # Observability Playbook
 # Installs exporters, Filebeat, and deploys monitoring/logging stack
 
+- import_playbook: docker.yml
+
 - name: Install observability agents
   hosts: all
   become: yes
@@ -31,7 +33,6 @@
       shell: |
         cd {{ observability_dir }}
         docker compose up -d
-      become_user: "{{ ansible_user }}"
 
     - name: Add Elastic APT repository key
       apt_key:
@@ -178,7 +179,6 @@
       shell: |
         cd {{ monitoring_dir }}
         docker compose up -d
-      become_user: "{{ ansible_user }}"
 
     - name: Wait for Kibana
       uri:

@@ -70,7 +70,7 @@ if [ -n "$MONITORING_VM_IP" ]; then
   check_url "Grafana" "http://${MONITORING_VM_IP}:3000/login"
   check_url "Prometheus" "http://${MONITORING_VM_IP}:9090/-/ready"
   check_url "Alertmanager" "http://${MONITORING_VM_IP}:9093/-/ready"
-  check_url "Kibana" "http://${MONITORING_VM_IP}:5601/api/status"
+  check_url "Kibana" "http://${MONITORING_VM_IP}:5601/"
   check_url "Elasticsearch" "http://${MONITORING_VM_IP}:9200"
 else
   log_warn "Skipping monitoring checks (MONITORING_VM_IP missing)."

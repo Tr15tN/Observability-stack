@@ -28,7 +28,7 @@ vm_tags = ["sherlock-logs"]
 
 # Monitoring/Logging VM
 monitoring_vm_enabled      = true
-monitoring_vm_machine_type = "e2-small"
+monitoring_vm_machine_type = "e2-medium"
 monitoring_vm_disk_size    = 30
 monitoring_vm_tags         = ["monitoring"]
 

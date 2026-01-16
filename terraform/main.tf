@@ -177,6 +177,8 @@ locals {
 resource "google_compute_instance" "vms" {
   for_each = local.create_vms
 
+  allow_stopping_for_update = true
+
   name         = each.value.name
   machine_type = each.value.machine_type
   zone         = var.zone

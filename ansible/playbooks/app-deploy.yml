@@ -3,8 +3,9 @@
 # Deploys the application using Docker Compose
 
 - name: Deploy application
-  hosts: all-in-one:app_servers
+  hosts: app_servers
   become: yes
+  gather_facts: false
   vars:
     app_user: devops
     app_dir: /opt/app
@@ -83,6 +84,14 @@
         group: "{{ app_user }}"
         mode: '0644'
 
+    - name: Ensure app log directory exists on host
+      file:
+        path: /var/log/sherlock-logs
+        state: directory
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+        mode: '0777'
+
     - name: Authenticate with GCP Artifact Registry (if needed)
       shell: |
         gcloud auth configure-docker europe-north1-docker.pkg.dev --quiet
@@ -117,13 +126,46 @@
       become_user: "{{ app_user }}"
       when: image_version.stdout is defined
 
+    - name: Remove stale containers with fixed names
+      shell: |
+        for name in app-server web-server-1 web-server-2 load-balancer netdata; do
+          docker rm -f "$name" >/dev/null 2>&1 || true
+        done
+
+    - name: Stop existing containers
+      shell: |
+        cd {{ app_dir }}
+        docker compose down --remove-orphans
+      environment:
+        COMPOSE_PROJECT_NAME: "{{ project_name }}"
+
+    - name: Validate docker-compose configuration
+      shell: |
+        cd {{ app_dir }}
+        docker compose config
+      environment:
+        COMPOSE_PROJECT_NAME: "{{ project_name }}"
+
     - name: Build and start containers
       shell: |
         cd {{ app_dir }}
         docker compose up -d --pull always
-      become_user: "{{ app_user }}"
       environment:
         COMPOSE_PROJECT_NAME: "{{ project_name }}"
+
+    - name: Check compose services status
+      shell: |
+        cd {{ app_dir }}
+        docker compose ps -a
+      register: compose_ps
+      changed_when: false
+      environment:
+        COMPOSE_PROJECT_NAME: "{{ project_name }}"
+
+    - name: Fail if no containers were created
+      fail:
+        msg: "docker compose did not create any containers. Check compose config and docker logs."
+      when: compose_ps.stdout is not search("SERVICE")
 
     - name: Wait for services to be healthy
       wait_for:

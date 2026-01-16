@@ -77,7 +77,6 @@ services:
 
   netdata:
     image: netdata/netdata
-    container_name: netdata
     restart: unless-stopped
     ports:
       - "19999:19999"
