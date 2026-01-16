@@ -361,6 +361,13 @@ main() {
         echo ""
         log_info "To view VM information, run:"
         echo "  cd terraform && terraform output"
+        echo ""
+        log_info "Running verification checks..."
+        if [ -f "$PROJECT_ROOT/scripts/verify.sh" ]; then
+            "$PROJECT_ROOT/scripts/verify.sh" || log_warning "Verification reported issues."
+        else
+            log_warning "Verification script not found."
+        fi
     fi
 }
 
